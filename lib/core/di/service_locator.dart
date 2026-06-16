@@ -131,14 +131,15 @@ Future<void> setupServiceLocator() async {
   // Steps Repository
   // ==========================
 
-  sl.registerLazySingleton<StepRepository>(
-    () => StepRepositoryImpl(
-      database: sl(),
-      firestore: sl(),
-      pedometer: sl(),
-      health: sl(),
-    ),
-  );
+sl.registerLazySingleton<StepRepository>(
+  () => StepRepositoryImpl(
+    database: sl(),
+    firestore: sl(),
+    pedometer: sl(),
+    health: sl(),
+    firebaseAuth: sl(),
+  ),
+);
 
   // ==========================
   // Steps UseCases
@@ -164,6 +165,7 @@ Future<void> setupServiceLocator() async {
       syncHealthDataUseCase: sl(),
       backupStepsUseCase: sl(),
       saveLiveStepsUseCase: sl(),
+      pedometerDataSource: sl(),
     ),
   );
 }

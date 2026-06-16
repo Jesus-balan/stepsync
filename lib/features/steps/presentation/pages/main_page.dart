@@ -40,7 +40,10 @@ class _MainPageState extends State<MainPage> {
 
     return Scaffold(
       backgroundColor: cs.surface,
-      body: pages[currentIndex],
+       body: IndexedStack(
+    index: currentIndex,
+    children: pages,
+  ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: cs.surface,

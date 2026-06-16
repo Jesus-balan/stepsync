@@ -53,8 +53,27 @@ class $StepRecordsTable extends StepRecords
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
   @override
-  List<GeneratedColumn> get $columns => [id, steps, date, synced];
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('live'),
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, steps, date, synced, type, userId];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -92,6 +111,20 @@ class $StepRecordsTable extends StepRecords
         synced.isAcceptableOrUnknown(data['synced']!, _syncedMeta),
       );
     }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
     return context;
   }
 
@@ -117,6 +150,14 @@ class $StepRecordsTable extends StepRecords
         DriftSqlType.bool,
         data['${effectivePrefix}synced'],
       )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
     );
   }
 
@@ -131,11 +172,15 @@ class StepRecord extends DataClass implements Insertable<StepRecord> {
   final int steps;
   final DateTime date;
   final bool synced;
+  final String type;
+  final String userId;
   const StepRecord({
     required this.id,
     required this.steps,
     required this.date,
     required this.synced,
+    required this.type,
+    required this.userId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -144,6 +189,8 @@ class StepRecord extends DataClass implements Insertable<StepRecord> {
     map['steps'] = Variable<int>(steps);
     map['date'] = Variable<DateTime>(date);
     map['synced'] = Variable<bool>(synced);
+    map['type'] = Variable<String>(type);
+    map['user_id'] = Variable<String>(userId);
     return map;
   }
 
@@ -153,6 +200,8 @@ class StepRecord extends DataClass implements Insertable<StepRecord> {
       steps: Value(steps),
       date: Value(date),
       synced: Value(synced),
+      type: Value(type),
+      userId: Value(userId),
     );
   }
 
@@ -166,6 +215,8 @@ class StepRecord extends DataClass implements Insertable<StepRecord> {
       steps: serializer.fromJson<int>(json['steps']),
       date: serializer.fromJson<DateTime>(json['date']),
       synced: serializer.fromJson<bool>(json['synced']),
+      type: serializer.fromJson<String>(json['type']),
+      userId: serializer.fromJson<String>(json['userId']),
     );
   }
   @override
@@ -176,22 +227,34 @@ class StepRecord extends DataClass implements Insertable<StepRecord> {
       'steps': serializer.toJson<int>(steps),
       'date': serializer.toJson<DateTime>(date),
       'synced': serializer.toJson<bool>(synced),
+      'type': serializer.toJson<String>(type),
+      'userId': serializer.toJson<String>(userId),
     };
   }
 
-  StepRecord copyWith({int? id, int? steps, DateTime? date, bool? synced}) =>
-      StepRecord(
-        id: id ?? this.id,
-        steps: steps ?? this.steps,
-        date: date ?? this.date,
-        synced: synced ?? this.synced,
-      );
+  StepRecord copyWith({
+    int? id,
+    int? steps,
+    DateTime? date,
+    bool? synced,
+    String? type,
+    String? userId,
+  }) => StepRecord(
+    id: id ?? this.id,
+    steps: steps ?? this.steps,
+    date: date ?? this.date,
+    synced: synced ?? this.synced,
+    type: type ?? this.type,
+    userId: userId ?? this.userId,
+  );
   StepRecord copyWithCompanion(StepRecordsCompanion data) {
     return StepRecord(
       id: data.id.present ? data.id.value : this.id,
       steps: data.steps.present ? data.steps.value : this.steps,
       date: data.date.present ? data.date.value : this.date,
       synced: data.synced.present ? data.synced.value : this.synced,
+      type: data.type.present ? data.type.value : this.type,
+      userId: data.userId.present ? data.userId.value : this.userId,
     );
   }
 
@@ -201,13 +264,15 @@ class StepRecord extends DataClass implements Insertable<StepRecord> {
           ..write('id: $id, ')
           ..write('steps: $steps, ')
           ..write('date: $date, ')
-          ..write('synced: $synced')
+          ..write('synced: $synced, ')
+          ..write('type: $type, ')
+          ..write('userId: $userId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, steps, date, synced);
+  int get hashCode => Object.hash(id, steps, date, synced, type, userId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -215,7 +280,9 @@ class StepRecord extends DataClass implements Insertable<StepRecord> {
           other.id == this.id &&
           other.steps == this.steps &&
           other.date == this.date &&
-          other.synced == this.synced);
+          other.synced == this.synced &&
+          other.type == this.type &&
+          other.userId == this.userId);
 }
 
 class StepRecordsCompanion extends UpdateCompanion<StepRecord> {
@@ -223,30 +290,41 @@ class StepRecordsCompanion extends UpdateCompanion<StepRecord> {
   final Value<int> steps;
   final Value<DateTime> date;
   final Value<bool> synced;
+  final Value<String> type;
+  final Value<String> userId;
   const StepRecordsCompanion({
     this.id = const Value.absent(),
     this.steps = const Value.absent(),
     this.date = const Value.absent(),
     this.synced = const Value.absent(),
+    this.type = const Value.absent(),
+    this.userId = const Value.absent(),
   });
   StepRecordsCompanion.insert({
     this.id = const Value.absent(),
     required int steps,
     required DateTime date,
     this.synced = const Value.absent(),
+    this.type = const Value.absent(),
+    required String userId,
   }) : steps = Value(steps),
-       date = Value(date);
+       date = Value(date),
+       userId = Value(userId);
   static Insertable<StepRecord> custom({
     Expression<int>? id,
     Expression<int>? steps,
     Expression<DateTime>? date,
     Expression<bool>? synced,
+    Expression<String>? type,
+    Expression<String>? userId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (steps != null) 'steps': steps,
       if (date != null) 'date': date,
       if (synced != null) 'synced': synced,
+      if (type != null) 'type': type,
+      if (userId != null) 'user_id': userId,
     });
   }
 
@@ -255,12 +333,16 @@ class StepRecordsCompanion extends UpdateCompanion<StepRecord> {
     Value<int>? steps,
     Value<DateTime>? date,
     Value<bool>? synced,
+    Value<String>? type,
+    Value<String>? userId,
   }) {
     return StepRecordsCompanion(
       id: id ?? this.id,
       steps: steps ?? this.steps,
       date: date ?? this.date,
       synced: synced ?? this.synced,
+      type: type ?? this.type,
+      userId: userId ?? this.userId,
     );
   }
 
@@ -279,6 +361,12 @@ class StepRecordsCompanion extends UpdateCompanion<StepRecord> {
     if (synced.present) {
       map['synced'] = Variable<bool>(synced.value);
     }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
     return map;
   }
 
@@ -288,7 +376,9 @@ class StepRecordsCompanion extends UpdateCompanion<StepRecord> {
           ..write('id: $id, ')
           ..write('steps: $steps, ')
           ..write('date: $date, ')
-          ..write('synced: $synced')
+          ..write('synced: $synced, ')
+          ..write('type: $type, ')
+          ..write('userId: $userId')
           ..write(')'))
         .toString();
   }
@@ -311,6 +401,8 @@ typedef $$StepRecordsTableCreateCompanionBuilder =
       required int steps,
       required DateTime date,
       Value<bool> synced,
+      Value<String> type,
+      required String userId,
     });
 typedef $$StepRecordsTableUpdateCompanionBuilder =
     StepRecordsCompanion Function({
@@ -318,6 +410,8 @@ typedef $$StepRecordsTableUpdateCompanionBuilder =
       Value<int> steps,
       Value<DateTime> date,
       Value<bool> synced,
+      Value<String> type,
+      Value<String> userId,
     });
 
 class $$StepRecordsTableFilterComposer
@@ -346,6 +440,16 @@ class $$StepRecordsTableFilterComposer
 
   ColumnFilters<bool> get synced => $composableBuilder(
     column: $table.synced,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -378,6 +482,16 @@ class $$StepRecordsTableOrderingComposer
     column: $table.synced,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$StepRecordsTableAnnotationComposer
@@ -400,6 +514,12 @@ class $$StepRecordsTableAnnotationComposer
 
   GeneratedColumn<bool> get synced =>
       $composableBuilder(column: $table.synced, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
 }
 
 class $$StepRecordsTableTableManager
@@ -437,11 +557,15 @@ class $$StepRecordsTableTableManager
                 Value<int> steps = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<bool> synced = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> userId = const Value.absent(),
               }) => StepRecordsCompanion(
                 id: id,
                 steps: steps,
                 date: date,
                 synced: synced,
+                type: type,
+                userId: userId,
               ),
           createCompanionCallback:
               ({
@@ -449,11 +573,15 @@ class $$StepRecordsTableTableManager
                 required int steps,
                 required DateTime date,
                 Value<bool> synced = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                required String userId,
               }) => StepRecordsCompanion.insert(
                 id: id,
                 steps: steps,
                 date: date,
                 synced: synced,
+                type: type,
+                userId: userId,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

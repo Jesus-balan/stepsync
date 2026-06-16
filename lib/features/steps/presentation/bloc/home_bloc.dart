@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:stepsync/features/steps/data/datasources/pedometer_datasource.dart';
 import 'package:stepsync/features/steps/domain/usecases/save_live_steps_usecase.dart';
 
 import '../../domain/entities/step_entity.dart';
@@ -24,10 +25,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final SaveLiveStepsUseCase saveLiveStepsUseCase;
 
   final BackupStepsUseCase backupStepsUseCase;
+  final PedometerDataSource pedometerDataSource; 
 
   StreamSubscription<int>? _liveStepsSubscription;
 
   StreamSubscription<List<StepEntity>>? _historySubscription;
+
+  int _dbStepsBaseline = 0;
+  bool _dbBaselineLoaded = false;
 
   HomeBloc({
     required this.watchStepsUseCase,
@@ -35,6 +40,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required this.saveLiveStepsUseCase,
     required this.syncHealthDataUseCase,
     required this.backupStepsUseCase,
+     required this.pedometerDataSource, 
   }) : super(const HomeState()) {
     on<LoadStepsRequested>(_onLoadSteps);
 
@@ -55,15 +61,19 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     emit(state.copyWith(selectedFilter: event.filter));
   }
 
-  Future<void> _onLoadSteps(
+   Future<void> _onLoadSteps(
     LoadStepsRequested event,
     Emitter<HomeState> emit,
   ) async {
     emit(state.copyWith(status: HomeStatus.loading));
 
     await _liveStepsSubscription?.cancel();
-
     await _historySubscription?.cancel();
+
+    _dbStepsBaseline = 0;
+    _dbBaselineLoaded = false;
+
+    pedometerDataSource.resetBaseline();
 
     _liveStepsSubscription = getLiveStepsUseCase().listen((steps) {
       add(LiveStepUpdated(steps));
@@ -74,24 +84,48 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     });
   }
 
-  Future<void> _onLiveStepUpdated(
-    LiveStepUpdated event,
-    Emitter<HomeState> emit,
-  ) async {
-    if (event.steps == state.currentSteps) {
-      return;
-    }
-
-    await saveLiveStepsUseCase(event.steps);
-
-    emit(state.copyWith(currentSteps: event.steps));
-  }
-
   Future<void> _onWeeklyStepsUpdated(
     WeeklyStepsUpdated event,
     Emitter<HomeState> emit,
   ) async {
-    emit(state.copyWith(status: HomeStatus.loaded, weeklySteps: event.steps));
+    final liveRecords = event.steps
+        .where((e) => e.type == StepType.live)
+        .toList();
+
+    if (liveRecords.isNotEmpty) {
+      liveRecords.sort((a, b) => b.date.compareTo(a.date));
+      final dbSteps = liveRecords.first.steps;
+
+      if (!_dbBaselineLoaded) {
+        _dbStepsBaseline = dbSteps;
+        _dbBaselineLoaded = true;
+      }
+
+      emit(state.copyWith(
+        status: HomeStatus.loaded,
+        weeklySteps: event.steps,
+        currentSteps: dbSteps,
+      ));
+    } else {
+      emit(state.copyWith(
+        status: HomeStatus.loaded,
+        weeklySteps: event.steps,
+      ));
+    }
+  }
+
+  Future<void> _onLiveStepUpdated(
+    LiveStepUpdated event,
+    Emitter<HomeState> emit,
+  ) async {
+   
+    final totalSteps = _dbStepsBaseline + event.steps;
+
+    if (totalSteps == state.currentSteps) return;
+
+    await saveLiveStepsUseCase(totalSteps);
+
+    emit(state.copyWith(currentSteps: totalSteps));
   }
 
   Future<void> _onSyncHealth(

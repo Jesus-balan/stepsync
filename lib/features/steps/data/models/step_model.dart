@@ -5,7 +5,9 @@ class StepModel extends StepEntity {
     super.id,
     required super.date,
     required super.steps,
+    required super.userId,
     super.synced,
+    super.type,
   });
 
   factory StepModel.fromEntity(StepEntity entity) {
@@ -14,6 +16,8 @@ class StepModel extends StepEntity {
       date: entity.date,
       steps: entity.steps,
       synced: entity.synced,
+      type: entity.type,
+      userId: entity.userId,
     );
   }
 
@@ -24,6 +28,10 @@ class StepModel extends StepEntity {
       date: DateTime.fromMillisecondsSinceEpoch(map['date'] as int),
       steps: map['steps'] as int,
       synced: (map['synced'] as int) == 1,
+      type: (map['type'] as String?) == 'health'
+          ? StepType.health
+          : StepType.live,
+      userId: map['userId'] as String? ?? '',
     );
   }
 
@@ -33,6 +41,8 @@ class StepModel extends StepEntity {
       'date': date.toIso8601String(),
       'steps': steps,
       'synced': synced,
+      'type': type == StepType.health ? 'health' : 'live',
+      'userId': userId,
     };
   }
 }
